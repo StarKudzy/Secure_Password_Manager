@@ -575,5 +575,41 @@ body {
         padding: 12px;
     }
 }
+.password-hint {
+    display: block;
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--light-gray);
+}
 
+.suggest-btn {
+    margin-top: 12px;
+    padding: 9px 16px;
+    background: transparent;
+    color: var(--yellow);
+    border: 1px solid var(--yellow);
+    border-radius: 20px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+.suggest-btn:hover {
+    background: var(--yellow);
+    color: var(--black);
+}
+.message-box {
+    background: rgba(245, 196, 0, 0.12);
+    border: 1px solid var(--yellow);
+    color: var(--yellow);
+    padding: 12px;
+    border-radius: 10px;
+    margin-bottom: 20px;
+    font-size: 14px;
+    text-align: center;
+}
+
+.message-box p {
+    margin: 0;
+}
 

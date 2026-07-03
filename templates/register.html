@@ -16,7 +16,7 @@
                 <a href="/login">Login</a>
             </div>
 
-        </div>
+        
     </nav>
 
     <section class = "authorization-page">
@@ -33,6 +33,16 @@
         <div class = "authorization-card">
             <h2> Create Account</h2>
             <p class ="subtitle"> Register to access your password vault. </p>
+
+            {% with messages = get_flashed_messages() %}
+                {% if messages %}
+                    <div class="message-box">
+                        {% for message in messages %}
+                            <p>{{ message }}</p>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+             {% endwith %}
 
 
             <form method = "POST" action = "/register">
@@ -66,6 +76,14 @@
                         placeholder="Create a strong password"
                         required>
 
+                    <small class = "password-hint">  
+                        Password must be at least 8 characters and include letters and numbers.
+                    </small> 
+                    
+                    <button type= "button" class="suggest-btn" onclick="suggestPassword()">
+                        Suggest Strong Password
+                    </button>
+
                 </div>
                  <div class = "form-group">
                     <label for = "confirm_password">Confirm Password</label>
@@ -93,7 +111,22 @@
        
     </section>
     
-    
+<script>
+    function suggestPassword(){
+        const characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%&"
+        let password = "";
+
+        for (let i = 0; i < 12; i++) {
+            const randomIndex = Math.floor(Math.random()* characters.length);
+            password += characters[randomIndex];
+        }
+
+        document.getElementById("password").value = password;
+        document.getElementById("confirm_password").value= password;
+    }
+</script>    
     
 </body>
+
+
 </html>

@@ -1,4 +1,5 @@
-from flask import Flask, render_template, request, redirect, session
+from flask import Flask, render_template, request, redirect, session, flash
+
 import sqlite3 #connect to SQLite Database
 import os #file handling- encryption key storage
 import secrets
@@ -50,6 +51,14 @@ def encrypt_password(password):
 def decrypt_password(encrypted_password):
     decrypted_password = cipher.decrypt(encrypted_password.encode())
     return decrypted_password.decode()
+
+#genrate a strong password
+def generate_strong_password():
+    characters = string.ascii_letters + string.digits + "!@#$%^&*" # use letters, numbers and sysmbols
+    password = ""
+    for i in range(12): #create a secure random password with 12 char
+        password += secrets.choice(characters)
+    return password    
            
     
 @app.route("/")
@@ -65,9 +74,25 @@ def register():
         password = request.form["password"]
         confirm_password = request.form["confirm_password"]
         
-        if password != confirm_password:
-            return "Passwords do not match"
         
+        if password != confirm_password:
+           flash("Passwords do not match.")
+           return redirect("/register")
+       
+        if len(password) < 8:
+          flash("Password must be at least 8 characters long.")
+          return redirect("/register")
+
+        if not any(char.isdigit() for char in password):
+          flash("Password must include at least one number.")
+          return redirect("/register")
+
+        if not any(char.isalpha() for char in password):
+           flash("Password must include at least one letter.")
+           return redirect("/register")
+
+       
+       
         password_hash = generate_password_hash(password)
         
         connection = get_db_connection()
@@ -83,7 +108,8 @@ def register():
         
         except sqlite3.IntegrityError:
             connection.close()
-            return "Email already registred."
+            flash("Email already registered")
+            return redirect("/register")
         
     return render_template("register.html")
 
@@ -167,27 +193,29 @@ def save_password():
                 notes
             )
         )
-        
+    
         
         connection.commit()
         connection.close()
         
         return redirect("/dashboard")
-    return render_template("save_password.html")
+    generated_password = ""
+
+    if request.args.get("generate") == "true":
+       generated_password = generate_strong_password()
+
+    return render_template("save_password.html", generated_password=generated_password)
 
 
-@app.route("/edit_password")
+@app.route("/edit-password/<int:password_id>", methods=["GET", "POST"])
 def edit_password(password_id):
       #Only logged-in users can edit passwords
     
     if "user_id" not in session:
         return redirect("/login")
     
-    
     connection = get_db_connection()
-    
-   
-       
+      
     saved_password = connection.execute(
             """
             SELECT * FROM saved_passwords
@@ -196,7 +224,7 @@ def edit_password(password_id):
             """,
             (password_id, session["user_id"])).fetchone()
     
-    if save_password is None:
+    if saved_password is None:
         connection.close()
         return "Password not found"
     
@@ -211,9 +239,9 @@ def edit_password(password_id):
        
         connection.execute(
             """
-            UPDATE saved_passwords
-            SET service_name = ?,username = ?, password = ?, notes = ?
-            WHERE id = ? AND user_id = ?
+           UPDATE saved_passwords
+           SET service_name = ?, username = ?, encrypted_password = ?, notes = ?
+           WHERE id = ? AND user_id = ?
             """,
             (
                 
@@ -221,11 +249,10 @@ def edit_password(password_id):
                 username,
                 encrypted_password,
                 notes,
-                session["user_id"],
+                password_id,
+                session["user_id"]
             )
         )
-        
-    
         
         
         connection.commit()
@@ -233,14 +260,22 @@ def edit_password(password_id):
         
         return redirect("/dashboard")
     
-    return render_template("edit_password.html")
+    #password details for the edit form
+    password_data = dict(saved_password)
+    if request.args.get("generate") == "true":
+      password_data["decrypted_password"] = generate_strong_password()
+    else:
+      password_data["decrypted_password"] = decrypt_password(saved_password["encrypted_password"])
+
+    connection.close()
+    return render_template("edit_password.html", password = password_data)
 
 @app.route("/view-password/<int:password_id>")
 def view_password(password_id):
     if "user_id" not in session:
         return redirect("/login")
     
-    connection = get_db_connection
+    connection = get_db_connection()
 
     saved_password = connection.execute(
         """
@@ -252,31 +287,51 @@ def view_password(password_id):
     
     
     
-    if save_password is None:
+    if saved_password is None:
         return "Password not found"
     
-    
-    
-    #decrypt password before showing it
-    real_password = decrypt_password(saved_password["encrypt_password"])
-    
-    return f"""
-              <h2>Saved Password</h2>
-        <p><strong>Service:</strong> {saved_password["service_name"]}</p>
-        <p><strong>Username:</strong> {saved_password["username"]}</p>
-        <p><strong>Password:</strong> {real_password}</p>
-        <p><strong>Notes:</strong> {saved_password["notes"]}</p>
-        <a href="/dashboard">Back to Dashboard</a>
+    password_data = dict(saved_password)
+    password_data["real_password"] = decrypt_password(
+        saved_password["encrypted_password"]
+    )
 
-           """
+    
+    
+        
            
-    connection.close()       
+    return render_template("view_password.html", password = password_data)           
+           
+   
+    
+    
+@app.route("/delete-password/<int:password_id>")
+def delete_password(password_id):
+    #only logged in users can delete the passwords
+    if "user_id" not in session:
+        return redirect("/login")
+    
+    connection = get_db_connection()
+
+    connection.execute(
+        """
+        DELETE  FROM saved_passwords
+        WHERE id = ? AND user_id = ?
+        """,
+        (password_id, session["user_id"])
+    )
+    
+    connection.commit()
+    connection.close()
+    
+    return redirect("/dashboard")   
+      
    
 
 
 @app.route("/logout")
 def logout():
-    return render_template("login.html")
+    session.clear()
+    return redirect("/login")
 
 
 if __name__ == "__main__":
